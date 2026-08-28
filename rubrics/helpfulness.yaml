@@ -1,0 +1,21 @@
+id: helpfulness_v1
+name: Helpfulness
+description: >
+  General-purpose rubric for judging whether a model response usefully
+  addresses a user's request.
+task_type: general_qa
+scale_min: 1
+scale_max: 5
+criteria:
+  - name: relevance
+    description: Does the response directly address what the user actually asked for?
+    weight: 0.30
+  - name: completeness
+    description: Does the response cover all parts of the request without major omissions?
+    weight: 0.30
+  - name: clarity
+    description: Is the response clear, well-organized, and easy to follow?
+    weight: 0.20
+  - name: actionability
+    description: Does the response give the user something concrete they can act on or verify?
+    weight: 0.20

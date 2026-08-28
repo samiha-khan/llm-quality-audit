@@ -1,0 +1,7 @@
+{
+  "valid": "{\"scores\": {\"relevance\": 5, \"completeness\": 4, \"clarity\": 5, \"actionability\": 5}, \"rationale\": \"Directly answers with a working one-liner and explains why it works.\"}",
+  "valid_fenced": "Here is my assessment:\n```json\n{\"scores\": {\"relevance\": 5, \"completeness\": 4, \"clarity\": 5, \"actionability\": 5}, \"rationale\": \"Fenced but still valid JSON.\"}\n```",
+  "missing_criterion": "{\"scores\": {\"relevance\": 5, \"completeness\": 4, \"clarity\": 5}, \"rationale\": \"Forgot actionability.\"}",
+  "out_of_range": "{\"scores\": {\"relevance\": 9, \"completeness\": 4, \"clarity\": 5, \"actionability\": 5}, \"rationale\": \"Relevance score is out of the 1-5 scale.\"}",
+  "not_json": "I think this response is pretty good overall, maybe a 4 out of 5."
+}

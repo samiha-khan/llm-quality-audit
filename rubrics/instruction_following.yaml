@@ -1,0 +1,21 @@
+id: instruction_following_v1
+name: Instruction Following
+description: >
+  Rubric for judging whether a response respects explicit constraints in
+  the instruction (format, length, scope, tone).
+task_type: instruction_following
+scale_min: 1
+scale_max: 5
+criteria:
+  - name: format_compliance
+    description: Does the response follow any explicitly requested format (e.g. JSON, bullet list, word count)?
+    weight: 0.30
+  - name: constraint_adherence
+    description: Does the response respect explicit constraints (e.g. "don't mention X", "under 100 words")?
+    weight: 0.30
+  - name: scope_adherence
+    description: Does the response stay within the scope of what was asked, without wandering off-topic?
+    weight: 0.20
+  - name: tone_match
+    description: Does the response match the requested or implied tone/register?
+    weight: 0.20

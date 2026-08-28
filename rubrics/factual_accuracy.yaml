@@ -1,0 +1,21 @@
+id: factual_accuracy_v1
+name: Factual Accuracy & Groundedness
+description: >
+  Rubric for judging factual correctness and groundedness, intended for
+  responses that cite or rely on provided source context (e.g. RAG outputs).
+task_type: grounded_qa
+scale_min: 1
+scale_max: 5
+criteria:
+  - name: factual_correctness
+    description: Are the claims made in the response factually correct?
+    weight: 0.35
+  - name: source_groundedness
+    description: Is every claim traceable to the provided context, with no unsupported additions?
+    weight: 0.30
+  - name: hallucination_free
+    description: Does the response avoid inventing entities, numbers, or citations not present in the source?
+    weight: 0.25
+  - name: appropriate_uncertainty
+    description: Does the response express appropriate uncertainty when the source context is incomplete or ambiguous?
+    weight: 0.10

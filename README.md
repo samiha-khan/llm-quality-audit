@@ -1,0 +1,168 @@
+# LLM Quality Audit
+
+An LLM-as-a-Judge quality-auditing framework: rubric-driven scoring, statistically
+sized sampling, inter-rater agreement, and meta-audit / root-cause reporting for
+LLM training and evaluation data.
+
+Built as a portfolio project that deliberately mirrors the core responsibilities
+of applied-science / quality-auditing roles focused on LLM evaluation — designing
+auditing frameworks and SOPs, building LLM-as-a-Judge systems with evaluation
+rubrics, applying statistical sampling methodology, running meta-audits of
+auditor/judge performance, and doing root-cause analysis on quality issues.
+
+## Why this exists
+
+Auditing 100% of a large data collection workflow's output isn't feasible, and
+manual auditing alone doesn't scale. This project is a small, working version of
+the standard pattern used to solve that: define what "good" means as an explicit,
+weighted rubric; draw a statistically defensible sample instead of everything;
+score it with an LLM judge; and continuously check the judge itself against a
+gold-standard set so you know whether to trust it.
+
+```
+┌─────────────┐    ┌──────────────────┐    ┌───────────────┐    ┌──────────────┐
+│  Population  │ →  │ Statistical      │ →  │ LLM-as-a-Judge │ →  │ Audit Report │
+│  of items    │    │ sampling         │    │ (rubric-driven)│    │ + meta-audit │
+│ (n = large)  │    │ (Cochran +       │    │ Claude API     │    │ (root cause, │
+│              │    │  stratified)     │    │                │    │  coaching)   │
+└─────────────┘    └──────────────────┘    └───────────────┘    └──────────────┘
+                                                     │
+                                          gold labels on a subset
+                                                     ↓
+                                        judge-vs-gold agreement
+                                        (Cohen's kappa) per criterion
+```
+
+## What's actually implemented
+
+- **Rubrics** (`rubrics/*.yaml`) — four versioned, weighted rubrics (helpfulness,
+  factual accuracy / groundedness, safety, instruction-following), validated with
+  Pydantic so a rubric whose weights don't sum to 1.0 fails to load.
+- **LLM-as-a-Judge** (`src/llm_audit/judge/anthropic_judge.py`) — calls the real
+  Anthropic API, asks for strict JSON, and validates the response against the
+  rubric's criteria before accepting it. The client is dependency-injected, so
+  the test suite verifies prompt construction and response parsing (valid JSON,
+  markdown-fenced JSON, missing criteria, out-of-range scores, non-JSON output)
+  without any network access or API key.
+- **Statistical sampling** (`src/llm_audit/sampling/sampler.py`) — Cochran's
+  formula with finite-population correction to size a sample from a confidence
+  level and margin of error, plus proportional stratified sampling so a minority
+  category in the population isn't dropped from the audit entirely.
+- **Inter-rater agreement & meta-audit** (`src/llm_audit/audit/agreement.py`,
+  `meta_audit.py`) — Cohen's kappa (chance-corrected agreement) and percent
+  agreement, plus a meta-audit that compares the judge's (or an auditor's) labels
+  against gold-standard labels and ranks disagreements by size for targeted
+  coaching/review.
+- **Audit pipeline** (`src/llm_audit/audit/pipeline.py`) — orchestrates sample →
+  score → persist → summarize, surfaces the weakest-scoring criterion as a
+  root-cause signal, and runs the meta-audit automatically whenever sampled items
+  carry gold labels.
+- **Storage** (`src/llm_audit/storage/`) — SQLAlchemy models for items, judge
+  results, and audit runs; SQLite by default, swap `DATABASE_URL` for Postgres
+  with no code changes.
+- **API** (`src/llm_audit/api/`) — a small FastAPI service (`GET /rubrics`,
+  `POST /audit/run`) so the pipeline can be triggered over HTTP, not just the CLI.
+- **Tests** (`tests/`, 45 tests) — every module has unit tests, including a
+  known-reference-value check for Cohen's kappa and for Cochran's formula. CI
+  runs on 3.10/3.11/3.12 with no API key configured, on purpose.
+
+## Quickstart
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+
+# Run the test suite — no API key required, nothing touches the network:
+pytest -v
+
+# Run the real end-to-end demo against the Anthropic API:
+cp .env.example .env   # then fill in ANTHROPIC_API_KEY
+python scripts/run_audit_demo.py
+
+# Or serve the API:
+uvicorn llm_audit.api.main:app --reload
+```
+
+### Example: sizing and drawing a sample
+
+```python
+from llm_audit.sampling import cochran_sample_size, stratified_sample
+
+n = cochran_sample_size(population_size=50_000, confidence_level=0.95, margin_of_error=0.03)
+# n = 1,045 — audit ~2% of the population instead of all 50,000 items,
+# and still know the true pass rate within +/-3 points, 95% of the time.
+
+sample = stratified_sample(items, strata_key=lambda x: x.category, sample_size=n)
+```
+
+### Example: running an audit
+
+```python
+from llm_audit.judge.anthropic_judge import AnthropicJudge
+from llm_audit.judge.rubric import load_rubric
+from llm_audit.audit.pipeline import AuditPipeline
+
+rubric = load_rubric("rubrics/helpfulness.yaml")
+pipeline = AuditPipeline(judge=AnthropicJudge(), rubric=rubric)
+output = pipeline.run(population=items, confidence_level=0.95, margin_of_error=0.05)
+
+print(output["summary"]["mean_weighted_score"])
+print(output["summary"]["weakest_criterion"])       # root-cause signal
+print(output["summary"].get("meta_audit"))           # judge-vs-gold agreement, if gold labels present
+```
+
+## Design decisions worth calling out
+
+- **Dependency-injected judge client.** `AnthropicJudge(client=...)` accepts
+  anything with a `.create(**kwargs)` method matching the Anthropic SDK's
+  `messages.create` surface. Production code doesn't pass one and gets a real
+  `anthropic.Anthropic()` client; tests pass a fake one returning fixture
+  responses. This is the same pattern used for any external-service integration
+  that needs to stay testable in CI without secrets.
+- **Strict JSON contract with the judge, not free text.** The judge is
+  instructed to return exactly the rubric's criteria as a JSON object; a
+  response that doesn't match — wrong criteria, out-of-scale score, not valid
+  JSON at all — raises `JudgeParseError` instead of silently corrupting an audit
+  run with a bad score.
+- **Weighted, not averaged, scoring.** Rubric criteria carry different weights
+  (e.g. relevance and completeness matter more than tone for a helpfulness
+  rubric), and the rubric model refuses to load if weights don't sum to ~1.0.
+- **Proportional stratified sampling, not pure random sampling.** A population
+  that's 95% one category and 5% another will, under pure random sampling,
+  frequently draw zero items from the minority category. Stratified sampling
+  guarantees every non-empty category gets a proportional share.
+- **Meta-audit is generic, not judge-specific.** `evaluate_auditor_performance()`
+  takes two `{item_id: label}` dicts — it doesn't care whether one side came
+  from an LLM judge or a human auditor. The same function that checks "does the
+  judge agree with gold?" also answers "does this specific human auditor agree
+  with gold?", which is the actual meta-audit use case described in a
+  quality-auditing role: evaluating auditor performance and flagging cases for
+  coaching.
+
+## What this is not
+
+This is a portfolio project built to demonstrate the mechanics of an
+LLM-as-a-Judge / quality-auditing system, not a production system and not a
+claim of prior professional experience with LLM evaluation — the sample dataset
+is synthetic, the rubrics are a reasonable starting point rather than a
+validated production standard, and a real deployment would need things this
+project doesn't attempt: prompt-injection-resistant judging, judge
+calibration/drift monitoring over time, human-in-the-loop review queues, and
+much larger-scale storage than a single SQLite file.
+
+## Project layout
+
+```
+src/llm_audit/
+  judge/       rubric loading + validation, Judge interface, AnthropicJudge
+  sampling/    Cochran's formula, stratified/random sampling
+  audit/       pipeline orchestration, agreement metrics, meta-audit, reporting
+  storage/     SQLAlchemy models + session management
+  api/         FastAPI service
+rubrics/       versioned YAML rubric definitions
+data/          synthetic sample dataset for the CLI demo
+tests/         45 tests; judge tests use a fake client, no network/API key needed
+scripts/       run_audit_demo.py — real end-to-end run against the Anthropic API
+docker/        Dockerfile + docker-compose.yml
+.github/workflows/ci.yml
+```
