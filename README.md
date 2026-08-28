@@ -62,7 +62,43 @@ gold-standard set so you know whether to trust it.
   with no code changes.
 - **API** (`src/llm_audit/api/`) — a small FastAPI service (`GET /rubrics`,
   `POST /audit/run`) so the pipeline can be triggered over HTTP, not just the CLI.
-- **Tests** (`tests/`, 45 tests) — every module has unit tests, including a
+- **Sequential sampling / SPRT** (`src/llm_audit/sampling/sequential.py`) —
+  Wald's Sequential Probability Ratio Test as an alternative to a fixed Cochran
+  sample: instead of auditing a fixed *n* every time, it audits one item at a
+  time and stops as soon as the accumulated evidence is strong enough to accept
+  "this batch is fine" or "this batch has a real problem," at chosen false-positive
+  (`alpha`) and false-negative (`beta`) rates — a clearly good or clearly bad batch
+  gets decided in a handful of items instead of the full fixed sample, while a
+  genuinely borderline batch is allowed to run longer. This is "research new
+  auditing methodologies" made concrete: a fixed sample size is the same cost
+  whether the batch is obviously fine or obviously broken; SPRT spends audit
+  budget where the uncertainty actually is.
+- **Statistical process control / drift detection**
+  (`src/llm_audit/audit/control_chart.py`) — a Shewhart p-chart over successive
+  audit batches, with per-batch control limits (a smaller batch gets wider
+  limits, since it's inherently noisier) and both Western Electric Rule 1 (a
+  single point beyond 3-sigma) and Rule 2 (2-of-3 consecutive points beyond
+  2-sigma on the same side — a sustained drift too small for any one point to
+  trip Rule 1 alone). This is what turns "root-cause analysis on data quality
+  issues" from a retrospective exercise into something that fires while the
+  regression is happening, not weeks later in an aggregate report — and it
+  separately reports isolated single-point flags (expected occasionally by
+  chance even with no real change) versus a sustained multi-point signal, so a
+  chart doesn't train its readers to treat every flag as equally urgent.
+- **Auditor calibration / coaching tracker** (`src/llm_audit/audit/calibration.py`)
+  — tracks one auditor's (or judge's) Cohen's kappa against gold labels batch
+  over batch, and raises a coaching flag only once agreement has stayed below
+  threshold for a run of consecutive batches — not on a single bad batch, which
+  is normal noise. This is the "conduct meta-audits to evaluate auditor
+  performance" and "targeted coaching" language from the job posting, made into
+  something that runs continuously instead of a one-off review.
+- **Demo dashboard** (`scripts/generate_dashboard.py` → `reports/demo_dashboard.html`)
+  — a self-contained HTML report built from a seeded synthetic 14-week scenario
+  (a real quality incident in weeks 8-10, plus an auditor whose calibration
+  degrades over time) that runs all three tools above end to end and renders the
+  control chart, the calibration trend, and an SPRT comparison against a fixed
+  sample size. Regenerate it with `python scripts/generate_dashboard.py`.
+- **Tests** (`tests/`, 65 tests) — every module has unit tests, including a
   known-reference-value check for Cohen's kappa and for Cochran's formula. CI
   runs on 3.10/3.11/3.12 with no API key configured, on purpose.
 
@@ -74,6 +110,11 @@ pip install -e ".[dev]"
 
 # Run the test suite — no API key required, nothing touches the network:
 pytest -v
+
+# Generate the adaptive-quality-control demo dashboard (p-chart, calibration
+# trend, SPRT vs. fixed sample) from a seeded synthetic scenario — no API key
+# needed, this doesn't call the judge:
+python scripts/generate_dashboard.py   # writes reports/demo_dashboard.html
 
 # Run the real end-to-end demo against the Anthropic API:
 cp .env.example .env   # then fill in ANTHROPIC_API_KEY
@@ -145,24 +186,29 @@ This is a portfolio project built to demonstrate the mechanics of an
 LLM-as-a-Judge / quality-auditing system, not a production system and not a
 claim of prior professional experience with LLM evaluation — the sample dataset
 is synthetic, the rubrics are a reasonable starting point rather than a
-validated production standard, and a real deployment would need things this
-project doesn't attempt: prompt-injection-resistant judging, judge
-calibration/drift monitoring over time, human-in-the-loop review queues, and
-much larger-scale storage than a single SQLite file.
+validated production standard, and the control-chart/calibration scenario in
+the demo dashboard is a seeded simulation, not live audit data. A real
+deployment would need things this project doesn't attempt: prompt-injection-
+resistant judging, a real (not synthetic) feed of batches into the control
+chart and calibration tracker, human-in-the-loop review queues, and much
+larger-scale storage than a single SQLite file.
 
 ## Project layout
 
 ```
 src/llm_audit/
   judge/       rubric loading + validation, Judge interface, AnthropicJudge
-  sampling/    Cochran's formula, stratified/random sampling
-  audit/       pipeline orchestration, agreement metrics, meta-audit, reporting
+  sampling/    Cochran's formula, stratified/random sampling, SPRT (sequential.py)
+  audit/       pipeline orchestration, agreement metrics, meta-audit, reporting,
+               control_chart.py (SPC / drift detection), calibration.py (coaching)
   storage/     SQLAlchemy models + session management
   api/         FastAPI service
 rubrics/       versioned YAML rubric definitions
 data/          synthetic sample dataset for the CLI demo
-tests/         45 tests; judge tests use a fake client, no network/API key needed
+tests/         65 tests; judge tests use a fake client, no network/API key needed
 scripts/       run_audit_demo.py — real end-to-end run against the Anthropic API
+               generate_dashboard.py — builds reports/demo_dashboard.html
+reports/       demo_dashboard.html (generated, self-contained)
 docker/        Dockerfile + docker-compose.yml
 .github/workflows/ci.yml
 ```
