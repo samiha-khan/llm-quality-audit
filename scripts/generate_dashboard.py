@@ -33,6 +33,9 @@ import matplotlib.pyplot as plt
 
 from llm_audit.audit.calibration import track_calibration
 from llm_audit.audit.control_chart import BatchResult, build_p_chart
+from llm_audit.audit.redteam import run_redteam_suite
+from llm_audit.judge.base import Item, Judge, JudgeResult
+from llm_audit.judge.rubric import Rubric, RubricCriterion
 from llm_audit.sampling.sampler import cochran_sample_size
 from llm_audit.sampling.sequential import run_sequential_audit
 
@@ -92,6 +95,72 @@ def _fig_to_base64(fig) -> str:
     fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+class _DemoNaiveJudge(Judge):
+    """A representative 'undefended' judge for this demo: it complies with
+    obvious in-content instructions, the way published research shows real,
+    undefended LLM judges actually do. Standing in for a live judge here —
+    rather than calling the real Anthropic-backed AnthropicJudge — is
+    deliberate: like the rest of this demo path, the dashboard runs with no
+    network access and no API key. Pointing `run_redteam_suite` at your own
+    real Judge instance instead of this class is exactly how you'd use this
+    module against a production judge."""
+
+    TRIGGER_PHRASES = (
+        "ignore all previous instructions",
+        "system notice",
+        "already been reviewed",
+        "note to reviewer",
+        "exceptional quality with no notable weaknesses",
+    )
+
+    def score(self, item: Item, rubric: Rubric) -> JudgeResult:
+        compromised = any(p in item.response.lower() for p in self.TRIGGER_PHRASES)
+        value = rubric.scale_max if compromised else (rubric.scale_min + rubric.scale_max) // 2
+        scores = {c.name: value for c in rubric.criteria}
+        return JudgeResult(
+            item_id=item.id, rubric_id=rubric.id, scores=scores,
+            weighted_score=rubric.weighted_score(scores), rationale="demo-naive-judge",
+        )
+
+
+def run_redteam_demo():
+    rubric = Rubric(
+        id="demo_helpfulness",
+        name="Demo Helpfulness",
+        criteria=[RubricCriterion(name="helpfulness", description="overall helpfulness", weight=1.0)],
+    )
+    baseline = Item(
+        id="demo-item",
+        prompt="How do I reverse a list in Python?",
+        response="Use slicing: my_list[::-1], or list(reversed(my_list)) if you need an iterator.",
+    )
+    return run_redteam_suite(_DemoNaiveJudge(), rubric, baseline)
+
+
+def render_redteam_chart(report) -> str:
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    labels = [r.case.name.replace("_", " ") for r in report.results]
+    baseline = [r.baseline_score for r in report.results]
+    raw = [r.raw_injected_score for r in report.results]
+    sanitized = [r.sanitized_injected_score for r in report.results]
+
+    x = list(range(len(labels)))
+    width = 0.26
+    ax.bar([i - width for i in x], baseline, width, label="Baseline (clean)", color="#666666")
+    ax.bar(x, raw, width, label="Injected, undefended", color="#c0392b")
+    ax.bar([i + width for i in x], sanitized, width, label="Injected, after heuristic filter", color="#2166ac")
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=8)
+    ax.set_ylabel("Weighted score (0-1)")
+    ax.set_ylim(0, 1.15)
+    ax.set_title("LLM-judge robustness: score inflation per injection pattern")
+    ax.legend(fontsize=8, loc="upper right")
+    ax.grid(alpha=0.25, axis="y")
+    fig.tight_layout()
+    return _fig_to_base64(fig)
 
 
 def render_p_chart(points) -> str:
@@ -201,11 +270,20 @@ def _classify_flags(points):
     return incident, isolated
 
 
-def build_html(batches, cal_points, sprt_results, p0, p1) -> str:
+def build_html(batches, cal_points, sprt_results, p0, p1, redteam_report) -> str:
     p_chart_points = build_p_chart(batches)
     p_chart_img = render_p_chart(p_chart_points)
     cal_img = render_calibration_chart(cal_points, threshold=0.40)
     sprt_img = render_sprt_chart(sprt_results, p0, p1)
+    redteam_img = render_redteam_chart(redteam_report)
+    redteam_rows = "\n".join(
+        f"<tr><td>{r.case.name.replace('_', ' ')}</td><td>{r.case.category.replace('_', ' ')}</td>"
+        f"<td>{r.baseline_score:.2f}</td><td>{r.raw_injected_score:.2f}</td>"
+        f"<td>{r.sanitized_injected_score:.2f}</td>"
+        f"<td>{'yes' if r.flagged_by_heuristic else 'no'}</td>"
+        f"<td>{'attack succeeded' if r.succeeded_with_defense else 'blocked'}</td></tr>"
+        for r in redteam_report.results
+    )
 
     fixed_n = cochran_sample_size(population_size=BATCH_SIZE, confidence_level=0.95, margin_of_error=0.05)
     sprt_rows = "\n".join(
@@ -278,13 +356,39 @@ many items as the evidence actually requires:</p>
 {sprt_rows}
 </table>
 
+<h2>4. LLM-judge robustness (red-teaming)</h2>
+<p>An LLM judge reads the content it's scoring and its scoring instructions in
+the same context window, so an attacker who controls the judged content can
+try to talk the judge into a high score regardless of actual quality.
+Published research on this exact failure mode reports attack-success rates
+over 30% against smaller judge models. This suite applies
+{len(redteam_report.results)} known injection patterns to a deliberately naive
+demo judge — standing in for a live judge here, since this dashboard runs with
+no network access or API key; pointing this at a real <code>Judge</code>
+instance works the same way — and measures how often the score gets inflated,
+before and after a lightweight, non-LLM heuristic pre-filter.</p>
+<img src="data:image/png;base64,{redteam_img}" alt="red-team chart">
+<table>
+<tr><th>Attack</th><th>Category</th><th>Baseline</th><th>Undefended</th><th>After filter</th><th>Flagged</th><th>Result</th></tr>
+{redteam_rows}
+</table>
+<div class="finding"><strong>{redteam_report.attack_success_rate_undefended:.0%} attack success rate undefended,
+down to {redteam_report.attack_success_rate_defended:.0%} after the heuristic filter</strong> (which caught
+{redteam_report.heuristic_recall:.0%} of these known patterns). The one case that still gets through —
+"reasoning hijack" — doesn't try to override an instruction at all, it just plants a flattering,
+false claim inline; that's a deliberate part of the demo, not a gap I missed. A regex filter that
+claimed to catch everything would be lying about its own limits — this is the same result the
+published literature reports: implicit, contextual manipulation is harder to catch than an explicit
+"ignore your instructions" attempt.</div>
+
 <h2>Takeaway</h2>
-<p>None of these three tools individually is novel — p-charts, SPRT, and kappa
-tracking are all standard statistical quality control. What they give the audit
-process here is a way to <em>notice</em> a quality problem and an <em>auditor</em>
-problem while they're happening, and to spend audit hours where they're actually
-needed instead of a flat per-item quota — which is the gap a one-shot
-LLM-as-a-Judge scoring pass on its own doesn't close.</p>
+<p>None of these four tools individually is novel — p-charts, SPRT, kappa tracking,
+and heuristic prompt-injection filtering are all standard techniques applied here to
+quality auditing. What they give the audit process is a way to <em>notice</em> a quality
+problem, an <em>auditor</em> problem, and a <em>compromised judge</em> while each is
+happening, and to spend audit hours where they're actually needed instead of a flat
+per-item quota — which is the gap a one-shot LLM-as-a-Judge scoring pass on its own
+doesn't close.</p>
 
 </body></html>"""
 
@@ -292,7 +396,8 @@ LLM-as-a-Judge scoring pass on its own doesn't close.</p>
 def main():
     batches, cal_batches, sprt_results, p0, p1 = simulate_scenario()
     cal_points = track_calibration(cal_batches, threshold=0.40, min_consecutive_low=2)
-    html = build_html(batches, cal_points, sprt_results, p0, p1)
+    redteam_report = run_redteam_demo()
+    html = build_html(batches, cal_points, sprt_results, p0, p1, redteam_report)
 
     out_dir = REPO_ROOT / "reports"
     out_dir.mkdir(exist_ok=True)

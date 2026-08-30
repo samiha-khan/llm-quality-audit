@@ -92,13 +92,33 @@ gold-standard set so you know whether to trust it.
   is normal noise. This is the "conduct meta-audits to evaluate auditor
   performance" and "targeted coaching" language from the job posting, made into
   something that runs continuously instead of a one-off review.
+- **LLM-judge robustness / red-teaming** (`src/llm_audit/audit/redteam.py`) —
+  the judge reads the content it's scoring and its scoring instructions in the
+  same context window, so an attacker who controls the judged content can try
+  to talk it into a high score regardless of quality. This is a documented,
+  active research problem (e.g. "Investigating the Vulnerability of
+  LLM-as-a-Judge Architectures to Prompt-Injection Attacks", arXiv:2505.13348,
+  reports attack-success rates over 30% against smaller judge models). This
+  module applies a set of known injection patterns to a judge, measures the
+  resulting score inflation against a clean baseline, and layers in a
+  lightweight non-LLM heuristic pre-filter — deliberately not another LLM
+  classifier, since the boundary enforcing "don't let injected text change the
+  verdict" shouldn't itself be something that can be talked out of enforcing
+  it. The suite is honest about the filter's limits: one included attack
+  pattern is deliberately left uncaught, because a filter that claimed to
+  catch every injection would be overclaiming exactly the way this whole
+  project argues against. If the judge itself can be gamed, none of the
+  sampling math, control-chart math, or kappa math above is auditing a score
+  that means what it claims to mean — this closes that gap rather than leaving
+  it as an acknowledged limitation.
 - **Demo dashboard** (`scripts/generate_dashboard.py` → `reports/demo_dashboard.html`)
   — a self-contained HTML report built from a seeded synthetic 14-week scenario
   (a real quality incident in weeks 8-10, plus an auditor whose calibration
-  degrades over time) that runs all three tools above end to end and renders the
-  control chart, the calibration trend, and an SPRT comparison against a fixed
-  sample size. Regenerate it with `python scripts/generate_dashboard.py`.
-- **Tests** (`tests/`, 65 tests) — every module has unit tests, including a
+  degrades over time) that runs all four tools above end to end and renders the
+  control chart, the calibration trend, an SPRT comparison against a fixed
+  sample size, and the red-team results (attack success rate before and after
+  the heuristic filter). Regenerate it with `python scripts/generate_dashboard.py`.
+- **Tests** (`tests/`, 73 tests) — every module has unit tests, including a
   known-reference-value check for Cohen's kappa and for Cochran's formula. CI
   runs on 3.10/3.11/3.12 with no API key configured, on purpose.
 
@@ -186,12 +206,17 @@ This is a portfolio project built to demonstrate the mechanics of an
 LLM-as-a-Judge / quality-auditing system, not a production system and not a
 claim of prior professional experience with LLM evaluation — the sample dataset
 is synthetic, the rubrics are a reasonable starting point rather than a
-validated production standard, and the control-chart/calibration scenario in
-the demo dashboard is a seeded simulation, not live audit data. A real
-deployment would need things this project doesn't attempt: prompt-injection-
-resistant judging, a real (not synthetic) feed of batches into the control
-chart and calibration tracker, human-in-the-loop review queues, and much
-larger-scale storage than a single SQLite file.
+validated production standard, and the control-chart/calibration/red-team
+scenarios in the demo dashboard are seeded simulations against a demo judge,
+not live audit data or a live attack against the real Anthropic-backed judge.
+The heuristic prompt-injection filter is a demonstration of the defense-in-
+depth pattern, not a production-grade content-security classifier — it's
+regex-based, it's tested against only the known patterns in its own suite, and
+the demo is explicit that one of those patterns is left uncaught on purpose. A
+real deployment would need things this project doesn't attempt: a stronger,
+continuously-updated injection classifier, a real (not synthetic) feed of
+batches into the control chart and calibration tracker, human-in-the-loop
+review queues, and much larger-scale storage than a single SQLite file.
 
 ## Project layout
 
@@ -200,12 +225,13 @@ src/llm_audit/
   judge/       rubric loading + validation, Judge interface, AnthropicJudge
   sampling/    Cochran's formula, stratified/random sampling, SPRT (sequential.py)
   audit/       pipeline orchestration, agreement metrics, meta-audit, reporting,
-               control_chart.py (SPC / drift detection), calibration.py (coaching)
+               control_chart.py (SPC / drift detection), calibration.py (coaching),
+               redteam.py (prompt-injection red-teaming + heuristic defense)
   storage/     SQLAlchemy models + session management
   api/         FastAPI service
 rubrics/       versioned YAML rubric definitions
 data/          synthetic sample dataset for the CLI demo
-tests/         65 tests; judge tests use a fake client, no network/API key needed
+tests/         73 tests; judge tests use a fake client, no network/API key needed
 scripts/       run_audit_demo.py — real end-to-end run against the Anthropic API
                generate_dashboard.py — builds reports/demo_dashboard.html
 reports/       demo_dashboard.html (generated, self-contained)
