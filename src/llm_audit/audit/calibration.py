@@ -1,9 +1,5 @@
-"""Tracks a single auditor's (or a judge configuration's) agreement with
-gold labels across successive batches, and flags when it's time for a
-coaching conversation — the "meta-audits to evaluate auditor performance"
-and "targeted coaching to uplift overall quality capabilities" pieces of
-the role, made continuous instead of a one-off snapshot.
-"""
+"""Tracks an auditor's (or judge's) agreement with gold labels across
+successive batches and flags a sustained drop for coaching."""
 from __future__ import annotations
 
 from dataclasses import dataclass

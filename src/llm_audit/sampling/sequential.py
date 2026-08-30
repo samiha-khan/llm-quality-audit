@@ -1,17 +1,11 @@
 """Sequential auditing via Wald's Sequential Probability Ratio Test (SPRT).
 
-Fixed-size sampling (`cochran_sample_size`) answers "how many items do I
-need to look at?" once, up front. SPRT answers a sharper question: "have
-I seen enough evidence *yet* to stop?" — and the answer is often "yes,
-much sooner than the fixed sample size," when the true pass rate is
-clearly on one side of the quality bar. That efficiency gain is the
-entire point of using it for an audit: a batch that's obviously fine (or
-obviously broken) gets a decision in a handful of items instead of the
-full fixed-size sample, freeing audit hours for the batches that are
-actually ambiguous.
+cochran_sample_size fixes n up front. SPRT instead audits one item at a
+time and stops as soon as the evidence supports a decision, so a batch
+that's clearly fine or clearly broken gets resolved in far fewer items
+than the fixed sample size.
 
-Reference: A. Wald, "Sequential Tests of Statistical Hypotheses",
-Annals of Mathematical Statistics, 1945.
+Reference: A. Wald, "Sequential Tests of Statistical Hypotheses", 1945.
 """
 from __future__ import annotations
 

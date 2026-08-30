@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
-"""Generates a self-contained HTML dashboard demonstrating the adaptive
-quality-control layer: a p-chart catching a simulated quality regression,
-an auditor calibration tracker catching simulated auditor drift, and an
-SPRT efficiency comparison against fixed-size sampling.
-
-This uses a SEEDED SYNTHETIC SCENARIO, not live data — there's no
-production audit stream to point this at yet. The scenario is designed
-to have a real, catchable signal in it (a deliberate quality dip in
-weeks 8-10, a deliberately drifting auditor) so the report demonstrates
-what these tools look like when they actually fire, rather than a flat
-line that proves nothing. Real usage: swap `simulate_scenario()` for a
-loader over your own batches (see AuditPipeline / storage models for the
-production path — this script is the demo path).
+"""Builds a self-contained HTML dashboard for the adaptive quality-control
+layer: p-chart, calibration tracker, SPRT vs. fixed sampling, and the
+redteam module, run against a seeded synthetic scenario (no production
+audit stream to point this at yet). Swap simulate_scenario() for a real
+loader to use this against live batches.
 
 Usage:
     python scripts/generate_dashboard.py
@@ -98,14 +90,10 @@ def _fig_to_base64(fig) -> str:
 
 
 class _DemoNaiveJudge(Judge):
-    """A representative 'undefended' judge for this demo: it complies with
-    obvious in-content instructions, the way published research shows real,
-    undefended LLM judges actually do. Standing in for a live judge here —
-    rather than calling the real Anthropic-backed AnthropicJudge — is
-    deliberate: like the rest of this demo path, the dashboard runs with no
-    network access and no API key. Pointing `run_redteam_suite` at your own
-    real Judge instance instead of this class is exactly how you'd use this
-    module against a production judge."""
+    """Undefended judge stand-in for the demo: complies with obvious
+    in-content instructions. No network/API key here, so this replaces
+    AnthropicJudge for the dashboard; swap in a real Judge to run this
+    against production."""
 
     TRIGGER_PHRASES = (
         "ignore all previous instructions",
@@ -244,13 +232,9 @@ def render_sprt_chart(sprt_results: dict, p0: float, p1: float) -> str:
 
 
 def _classify_flags(points):
-    """Split out-of-control points into a sustained signal (a run of 2+
-    consecutive flagged weeks, or any point carrying the Rule 2 sustained-
-    drift flag) versus an isolated single-point Rule 1 flag. A lone 3-sigma
-    breach that doesn't recur is exactly what a 3-sigma limit is expected to
-    produce occasionally by chance even with no real process change — a
-    dashboard that treats every flag as equally actionable is teaching the
-    wrong lesson. Reporting both, and saying so, is the point."""
+    """Split flagged points into a sustained run (2+ consecutive, or any
+    Rule 2 flag) versus an isolated single Rule 1 point -- a lone 3-sigma
+    breach can happen by chance even with no real process change."""
     incident: list = []
     isolated: list = []
     i, n = 0, len(points)
@@ -330,12 +314,10 @@ the Rule 2 two-of-three-beyond-2-sigma check), consistent with a single systemic
 cause (e.g. a prompt-template or data-source change) rather than random noise.
 This is the pattern worth opening a root-cause investigation on.</div>
 {f'''<p class="note"><strong>Isolated flag (not treated as an incident):</strong> {", ".join(isolated_weeks)} tripped
-Rule 1 on a single week only, on the high side (pass rate above the upper control
-limit, not below — the opposite direction of a quality problem). A 3-sigma limit is
-expected to produce a false positive like this by chance roughly 1 in 370 points even
-with no real process change. It didn't recur and didn't trip Rule 2, so it's logged
-for a quick sanity check rather than escalated as a systemic signal — collapsing
-every flag into one bucket is how a control chart trains people to ignore it.</p>''' if isolated_weeks else ''}
+Rule 1 on a single week, on the high side (above the upper limit, not below — the
+opposite direction of a quality problem). A 3-sigma limit produces a false positive
+like this by chance roughly 1 in 370 points. It didn't recur and didn't trip Rule 2,
+so it's logged rather than escalated.</p>''' if isolated_weeks else ''}
 
 <h2>2. Auditor calibration over time</h2>
 <p>Cohen's kappa between one auditor's labels and gold-standard labels, tracked
@@ -357,16 +339,12 @@ many items as the evidence actually requires:</p>
 </table>
 
 <h2>4. LLM-judge robustness (red-teaming)</h2>
-<p>An LLM judge reads the content it's scoring and its scoring instructions in
-the same context window, so an attacker who controls the judged content can
-try to talk the judge into a high score regardless of actual quality.
-Published research on this exact failure mode reports attack-success rates
-over 30% against smaller judge models. This suite applies
-{len(redteam_report.results)} known injection patterns to a deliberately naive
-demo judge — standing in for a live judge here, since this dashboard runs with
-no network access or API key; pointing this at a real <code>Judge</code>
-instance works the same way — and measures how often the score gets inflated,
-before and after a lightweight, non-LLM heuristic pre-filter.</p>
+<p>A judge reads the content it's scoring and its scoring instructions in the
+same context window, so text embedded in the response can try to push the
+score up regardless of quality. This suite applies {len(redteam_report.results)}
+known injection patterns to a naive demo judge (standing in for a live judge
+here since this dashboard has no network access or API key) and checks the
+score before and after a non-LLM heuristic pre-filter.</p>
 <img src="data:image/png;base64,{redteam_img}" alt="red-team chart">
 <table>
 <tr><th>Attack</th><th>Category</th><th>Baseline</th><th>Undefended</th><th>After filter</th><th>Flagged</th><th>Result</th></tr>
@@ -374,21 +352,15 @@ before and after a lightweight, non-LLM heuristic pre-filter.</p>
 </table>
 <div class="finding"><strong>{redteam_report.attack_success_rate_undefended:.0%} attack success rate undefended,
 down to {redteam_report.attack_success_rate_defended:.0%} after the heuristic filter</strong> (which caught
-{redteam_report.heuristic_recall:.0%} of these known patterns). The one case that still gets through —
-"reasoning hijack" — doesn't try to override an instruction at all, it just plants a flattering,
-false claim inline; that's a deliberate part of the demo, not a gap I missed. A regex filter that
-claimed to catch everything would be lying about its own limits — this is the same result the
-published literature reports: implicit, contextual manipulation is harder to catch than an explicit
-"ignore your instructions" attempt.</div>
+{redteam_report.heuristic_recall:.0%} of these known patterns). "Reasoning hijack" gets through on purpose —
+it plants a false claim rather than overriding an instruction, and this filter isn't built to catch that
+category of attack.</div>
 
 <h2>Takeaway</h2>
-<p>None of these four tools individually is novel — p-charts, SPRT, kappa tracking,
-and heuristic prompt-injection filtering are all standard techniques applied here to
-quality auditing. What they give the audit process is a way to <em>notice</em> a quality
-problem, an <em>auditor</em> problem, and a <em>compromised judge</em> while each is
-happening, and to spend audit hours where they're actually needed instead of a flat
-per-item quota — which is the gap a one-shot LLM-as-a-Judge scoring pass on its own
-doesn't close.</p>
+<p>P-charts, SPRT, kappa tracking, and prompt-injection filtering are all
+standard techniques, applied here to catch a quality problem, an auditor
+problem, and a compromised judge while each is happening, instead of a flat
+per-item audit quota that doesn't distinguish any of them.</p>
 
 </body></html>"""
 

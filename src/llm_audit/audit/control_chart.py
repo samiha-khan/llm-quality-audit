@@ -1,11 +1,6 @@
-"""A p-chart (proportion control chart) for tracking audit pass rate
-across successive batches — the standard statistical-process-control tool
-for catching a quality regression as it happens, rather than noticing it
-weeks later in an aggregate report. This is what "root cause analysis on
-data quality issues" looks like *before* the root-cause investigation:
-the chart is what tells you there's something to investigate, and when
-it started.
-"""
+"""Shewhart p-chart for tracking audit pass rate across successive batches,
+so a regression gets caught as it happens instead of in a later aggregate
+report."""
 from __future__ import annotations
 
 import math
@@ -66,18 +61,11 @@ def build_p_chart(batches: list[BatchResult]) -> list[ControlChartPoint]:
 
 
 def _apply_western_electric_rules(points: list[ControlChartPoint], center: float) -> None:
-    """Rule 1: a single point beyond the 3-sigma control limits.
-    Rule 2: the current point, plus at least one other point in its
-    trailing window of 3, both beyond 2-sigma on the same side. Both are
-    standard SPC heuristics for catching a shift — rule 1 catches a
-    sudden, large break; rule 2 catches a smaller but sustained drift
-    that no single point would trigger on its own.
-
-    Rule 2 requires the point itself to be beyond 2-sigma, not merely to
-    sit next to earlier points that were — otherwise a point that has
-    already recovered gets flagged purely for neighboring an incident,
-    which is a false read on "is this point a quality problem."
-    """
+    """Rule 1: a single point beyond 3-sigma. Rule 2: the point itself plus
+    at least one other point in its trailing window of 3, both beyond
+    2-sigma on the same side -- catches a smaller sustained drift. Rule 2
+    requires the point itself to be beyond 2-sigma so a recovered point
+    doesn't get flagged just for sitting next to an earlier incident."""
     two_sigma_hi = [pt.center_line + (2 / 3) * (pt.ucl - pt.center_line) for pt in points]
     two_sigma_lo = [pt.center_line - (2 / 3) * (pt.center_line - pt.lcl) for pt in points]
 

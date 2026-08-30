@@ -64,53 +64,27 @@ gold-standard set so you know whether to trust it.
   `POST /audit/run`) so the pipeline can be triggered over HTTP, not just the CLI.
 - **Sequential sampling / SPRT** (`src/llm_audit/sampling/sequential.py`) —
   Wald's Sequential Probability Ratio Test as an alternative to a fixed Cochran
-  sample: instead of auditing a fixed *n* every time, it audits one item at a
-  time and stops as soon as the accumulated evidence is strong enough to accept
-  "this batch is fine" or "this batch has a real problem," at chosen false-positive
-  (`alpha`) and false-negative (`beta`) rates — a clearly good or clearly bad batch
-  gets decided in a handful of items instead of the full fixed sample, while a
-  genuinely borderline batch is allowed to run longer. This is "research new
-  auditing methodologies" made concrete: a fixed sample size is the same cost
-  whether the batch is obviously fine or obviously broken; SPRT spends audit
-  budget where the uncertainty actually is.
+  sample. Audits one item at a time and stops once the evidence supports a
+  decision at the chosen alpha/beta, instead of always auditing a fixed n —
+  a clearly good or bad batch resolves in a handful of items; a borderline one
+  runs longer.
 - **Statistical process control / drift detection**
   (`src/llm_audit/audit/control_chart.py`) — a Shewhart p-chart over successive
-  audit batches, with per-batch control limits (a smaller batch gets wider
-  limits, since it's inherently noisier) and both Western Electric Rule 1 (a
-  single point beyond 3-sigma) and Rule 2 (2-of-3 consecutive points beyond
-  2-sigma on the same side — a sustained drift too small for any one point to
-  trip Rule 1 alone). This is what turns "root-cause analysis on data quality
-  issues" from a retrospective exercise into something that fires while the
-  regression is happening, not weeks later in an aggregate report — and it
-  separately reports isolated single-point flags (expected occasionally by
-  chance even with no real change) versus a sustained multi-point signal, so a
-  chart doesn't train its readers to treat every flag as equally urgent.
+  audit batches, with per-batch control limits and Western Electric Rules 1
+  (single point beyond 3-sigma) and 2 (2-of-3 consecutive points beyond
+  2-sigma). Reports isolated single-point flags separately from a sustained
+  multi-point signal.
 - **Auditor calibration / coaching tracker** (`src/llm_audit/audit/calibration.py`)
-  — tracks one auditor's (or judge's) Cohen's kappa against gold labels batch
-  over batch, and raises a coaching flag only once agreement has stayed below
-  threshold for a run of consecutive batches — not on a single bad batch, which
-  is normal noise. This is the "conduct meta-audits to evaluate auditor
-  performance" and "targeted coaching" language from the job posting, made into
-  something that runs continuously instead of a one-off review.
+  — Cohen's kappa vs. gold labels batch over batch, with a coaching flag only
+  after a run of consecutive low-agreement batches, not a single one.
 - **LLM-judge robustness / red-teaming** (`src/llm_audit/audit/redteam.py`) —
-  the judge reads the content it's scoring and its scoring instructions in the
-  same context window, so an attacker who controls the judged content can try
-  to talk it into a high score regardless of quality. This is a documented,
-  active research problem (e.g. "Investigating the Vulnerability of
-  LLM-as-a-Judge Architectures to Prompt-Injection Attacks", arXiv:2505.13348,
-  reports attack-success rates over 30% against smaller judge models). This
-  module applies a set of known injection patterns to a judge, measures the
-  resulting score inflation against a clean baseline, and layers in a
-  lightweight non-LLM heuristic pre-filter — deliberately not another LLM
-  classifier, since the boundary enforcing "don't let injected text change the
-  verdict" shouldn't itself be something that can be talked out of enforcing
-  it. The suite is honest about the filter's limits: one included attack
-  pattern is deliberately left uncaught, because a filter that claimed to
-  catch every injection would be overclaiming exactly the way this whole
-  project argues against. If the judge itself can be gamed, none of the
-  sampling math, control-chart math, or kappa math above is auditing a score
-  that means what it claims to mean — this closes that gap rather than leaving
-  it as an acknowledged limitation.
+  a judge reads the content it's scoring and its instructions in the same
+  context window, so injected text can try to push the score up (arXiv:2505.13348
+  reports >30% attack-success rates against smaller judge models on this
+  setup). Applies known injection patterns to a judge, measures score inflation
+  against a clean baseline, and layers a non-LLM heuristic pre-filter — one
+  attack pattern is deliberately left uncaught rather than claiming full
+  coverage.
 - **Demo dashboard** (`scripts/generate_dashboard.py` → `reports/demo_dashboard.html`)
   — a self-contained HTML report built from a seeded synthetic 14-week scenario
   (a real quality incident in weeks 8-10, plus an auditor whose calibration
@@ -202,21 +176,17 @@ print(output["summary"].get("meta_audit"))           # judge-vs-gold agreement, 
 
 ## What this is not
 
-This is a portfolio project built to demonstrate the mechanics of an
-LLM-as-a-Judge / quality-auditing system, not a production system and not a
-claim of prior professional experience with LLM evaluation — the sample dataset
-is synthetic, the rubrics are a reasonable starting point rather than a
-validated production standard, and the control-chart/calibration/red-team
-scenarios in the demo dashboard are seeded simulations against a demo judge,
-not live audit data or a live attack against the real Anthropic-backed judge.
-The heuristic prompt-injection filter is a demonstration of the defense-in-
-depth pattern, not a production-grade content-security classifier — it's
-regex-based, it's tested against only the known patterns in its own suite, and
-the demo is explicit that one of those patterns is left uncaught on purpose. A
-real deployment would need things this project doesn't attempt: a stronger,
-continuously-updated injection classifier, a real (not synthetic) feed of
-batches into the control chart and calibration tracker, human-in-the-loop
-review queues, and much larger-scale storage than a single SQLite file.
+A portfolio project demonstrating the mechanics of an LLM-as-a-Judge /
+quality-auditing system, not a production system. The sample dataset is
+synthetic, the rubrics are a starting point rather than a validated
+production standard, and the control-chart/calibration/red-team scenarios in
+the demo dashboard run against a seeded scenario and a demo judge, not live
+audit data. The heuristic prompt-injection filter is regex-based, tested
+against only the known patterns in its own suite, and doesn't claim full
+coverage. A real deployment would still need: a stronger, continuously
+updated injection classifier, a live feed of batches into the control chart
+and calibration tracker, human-in-the-loop review queues, and larger-scale
+storage than a single SQLite file.
 
 ## Project layout
 
