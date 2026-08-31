@@ -21,7 +21,7 @@ def evaluate_auditor_performance(
         gold_labels: {item_id: label}, must share item ids with auditor_labels.
 
     Returns a summary dict with accuracy, kappa, a confusion matrix, and
-    the specific item ids where the auditor disagreed with gold — the
+    the specific item ids where the auditor disagreed with gold: the
     starting point for a coaching conversation.
     """
     shared_ids = sorted(set(auditor_labels) & set(gold_labels))
@@ -51,7 +51,7 @@ def evaluate_auditor_performance(
 
 def coaching_flags(meta_audit_result: dict[str, Any], top_n: int = 5) -> list[dict[str, Any]]:
     """Rank disagreements by the size of the gap between auditor and gold
-    label — the cases most worth a 1:1 coaching conversation, rather than
+    label, the cases most worth a 1:1 coaching conversation, rather than
     every minor off-by-one disagreement."""
     disagreements = meta_audit_result.get("disagreements", [])
     ranked = sorted(

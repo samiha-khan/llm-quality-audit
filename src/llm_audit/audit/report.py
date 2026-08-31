@@ -1,5 +1,5 @@
 """Render an audit pipeline's summary dict as a human-readable Markdown
-report — the artifact a quality lead would actually forward to
+report: the artifact a quality lead would actually forward to
 stakeholders after a run."""
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 def generate_report(rubric_name: str, run_output: dict) -> str:
     summary = run_output["summary"]
     lines = [
-        f"# Audit Report — {rubric_name}",
+        f"# Audit Report: {rubric_name}",
         "",
         f"- Sample size: **{run_output['sample_size']}**",
         f"- Items scored: **{summary['n_scored']}**",
@@ -27,7 +27,7 @@ def generate_report(rubric_name: str, run_output: dict) -> str:
     for item in summary["lowest_scoring_items"]:
         lines.append(
             f"- `{item['item_id']}` (category: {item['category']}, "
-            f"score: {item['weighted_score']:.3f}) — {item['rationale']}"
+            f"score: {item['weighted_score']:.3f}) -- {item['rationale']}"
         )
 
     if "meta_audit" in summary:

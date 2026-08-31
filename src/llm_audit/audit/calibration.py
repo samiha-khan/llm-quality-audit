@@ -30,7 +30,7 @@ def track_calibration(
         threshold: kappa below this on a batch counts as "low" (default
             0.40 is the conventional fair/moderate boundary).
         min_consecutive_low: how many consecutive low batches trigger a
-            coaching flag — one bad batch is noise; a streak is a pattern.
+            coaching flag: one bad batch is noise; a streak is a pattern.
     """
     points: list[CalibrationPoint] = []
     consecutive_low = 0

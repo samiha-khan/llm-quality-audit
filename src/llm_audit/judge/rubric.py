@@ -2,7 +2,7 @@
 
 A rubric is a versioned, weighted set of criteria used to score a single
 item. Rubrics are authored as YAML so non-engineers (quality leads,
-domain experts) can propose and review changes without touching code —
+domain experts) can propose and review changes without touching code,
 mirroring how auditing SOPs are typically owned in a quality org.
 """
 from __future__ import annotations

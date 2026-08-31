@@ -34,7 +34,7 @@ def test_consecutive_bad_batches_trigger_coaching():
     ]
     points = track_calibration(batches, threshold=0.40, min_consecutive_low=2)
     assert points[0].needs_coaching is False
-    assert points[1].needs_coaching is False  # first low batch — not yet a streak
+    assert points[1].needs_coaching is False  # first low batch, not yet a streak
     assert points[2].needs_coaching is True
     assert "consecutive" in points[2].reason
 

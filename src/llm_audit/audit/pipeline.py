@@ -2,8 +2,8 @@
 
 This is the orchestration layer a "day in the life" of this role would
 actually run: point it at a population of items, get back a sized,
-stratified sample, a scored result set, aggregate quality metrics, and —
-when gold labels are present — a meta-audit of how well the judge tracks
+stratified sample, a scored result set, aggregate quality metrics, and,
+when gold labels are present, a meta-audit of how well the judge tracks
 ground truth.
 """
 from __future__ import annotations
@@ -99,7 +99,7 @@ class AuditPipeline:
 
     def _meta_audit(self, results: list[JudgeResult], gold: dict[str, dict[str, int]]) -> dict:
         """Compare the judge's per-criterion labels to gold, criterion by
-        criterion — this is the same mechanism you'd use to evaluate a
+        criterion. This is the same mechanism you'd use to evaluate a
         human auditor against gold, just with the judge in the auditor
         role."""
         per_criterion = {}

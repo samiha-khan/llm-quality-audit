@@ -5,7 +5,7 @@ from llm_audit.sampling.sequential import SPRTState, run_sequential_audit
 
 def test_all_passes_accepts_h0_quickly():
     # 100% observed pass rate is overwhelming evidence for the "good"
-    # hypothesis (p0=0.95) over the "bad" one (p1=0.80) — should stop
+    # hypothesis (p0=0.95) over the "bad" one (p1=0.80); should stop
     # well short of a fixed 385-item sample.
     outcomes = [True] * 200
     result = run_sequential_audit(outcomes, p0=0.95, p1=0.80)
@@ -29,7 +29,7 @@ def test_outcomes_exhausted_before_decision_stops_at_end():
 
 def test_max_n_forces_a_decision():
     # p0 and p1 barely differ, so each observation moves the log-likelihood
-    # ratio by a tiny amount — nowhere near enough to cross either boundary
+    # ratio by a tiny amount, nowhere near enough to cross either boundary
     # within max_n. The cap must still force a stop rather than "continue"
     # forever.
     outcomes = [True, False] * 1000

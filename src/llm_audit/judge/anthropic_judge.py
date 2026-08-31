@@ -26,7 +26,7 @@ DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
 SYSTEM_PROMPT = """You are a meticulous quality auditor scoring model outputs \
 against a fixed rubric. You are strict, consistent, and you justify every \
 score with a specific reason grounded in the response text. You always \
-respond with a single JSON object and nothing else — no markdown fences, \
+respond with a single JSON object and nothing else: no markdown fences, \
 no commentary before or after."""
 
 
@@ -35,7 +35,7 @@ class JudgeParseError(RuntimeError):
 
 
 class _AnthropicMessagesClient(Protocol):
-    """The minimal surface of the Anthropic SDK this module depends on —
+    """The minimal surface of the Anthropic SDK this module depends on,
     narrow on purpose, so a fake test client only needs to implement one
     method."""
 
@@ -105,7 +105,7 @@ class AnthropicJudge(Judge):
             raise RuntimeError(
                 "ANTHROPIC_API_KEY is not set. Export it, put it in a .env file "
                 "(see .env.example), or pass api_key=... / client=... explicitly. "
-                "For tests, inject a fake client instead of a real API key — "
+                "For tests, inject a fake client instead of a real API key; "
                 "see tests/test_judge_mocked.py."
             )
         import anthropic  # imported lazily so the module is importable without the SDK

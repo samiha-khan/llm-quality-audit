@@ -15,7 +15,7 @@ from llm_audit.storage.models import AuditRunRecord, JudgeResultRecord
 
 class FakeJudge(Judge):
     """Echoes each item's gold_label as its 'judged' score, except for a
-    fixed set of item ids where it deliberately disagrees — giving the
+    fixed set of item ids where it deliberately disagrees, giving the
     meta-audit something real to detect."""
 
     def __init__(self, disagree_on: set[str] | None = None):
@@ -53,7 +53,7 @@ def test_pipeline_runs_end_to_end_without_persistence(sample_items, helpfulness_
 def test_pipeline_meta_audit_detects_planted_disagreement(sample_items, helpfulness_rubric):
     # a4's gold scores (5, 4, 4, 2) contain no midpoint value (3), so
     # flipping every criterion around the scale midpoint is guaranteed to
-    # change every one of them — a clean, unambiguous planted disagreement.
+    # change every one of them: a clean, unambiguous planted disagreement.
     judge = FakeJudge(disagree_on={"a4"})
     pipeline = AuditPipeline(judge=judge, rubric=helpfulness_rubric, session=None)
 

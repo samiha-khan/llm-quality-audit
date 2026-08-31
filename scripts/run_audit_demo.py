@@ -59,7 +59,7 @@ def main() -> int:
             "ANTHROPIC_API_KEY is not set. Export it or add it to a .env file "
             "(see .env.example) and try again.\n\n"
             "To see the same pipeline run end-to-end without an API key, run "
-            "`pytest` instead — the test suite exercises this exact code path "
+            "`pytest` instead; the test suite exercises this exact code path "
             "with a dependency-injected fake judge.",
             file=sys.stderr,
         )

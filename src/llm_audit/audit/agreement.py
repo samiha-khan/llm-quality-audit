@@ -1,9 +1,9 @@
 """Inter-rater agreement metrics.
 
 Used two ways in this project:
-  1. Judge vs. gold label — does the LLM-as-a-Judge agree with a trusted
+  1. Judge vs. gold label: does the LLM-as-a-Judge agree with a trusted
      human-labeled set closely enough to trust it on unlabeled data?
-  2. Auditor vs. gold label — the meta-audit use case: how well does a
+  2. Auditor vs. gold label, the meta-audit use case: how well does a
      given human auditor's labeling match ground truth? (see meta_audit.py)
 """
 from __future__ import annotations
@@ -48,7 +48,7 @@ def cohens_kappa(labels_a: Sequence[Hashable], labels_b: Sequence[Hashable]) -> 
     expected_agreement = sum(row_totals[i] * col_totals[i] for i in range(k))
 
     if expected_agreement == 1:
-        # every rating fell in one category for both raters — agreement
+        # every rating fell in one category for both raters, agreement
         # is trivially perfect and chance-agreement is undefined-by-zero
         return 1.0
 

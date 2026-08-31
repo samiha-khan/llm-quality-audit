@@ -33,7 +33,7 @@ class ControlChartPoint:
 def build_p_chart(batches: list[BatchResult]) -> list[ControlChartPoint]:
     """Standard Shewhart p-chart: center line is the pooled pass rate
     across all batches; control limits are +/-3 sigma, computed per-batch
-    since batch sizes can differ (a smaller batch gets wider limits — it's
+    since batch sizes can differ (a smaller batch gets wider limits, it's
     inherently noisier, so it shouldn't be flagged as easily)."""
     if not batches:
         raise ValueError("batches is empty")

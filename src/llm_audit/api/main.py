@@ -2,7 +2,7 @@
 
 Run with: uvicorn llm_audit.api.main:app --reload
 Requires ANTHROPIC_API_KEY in the environment for /audit/run to actually
-call the judge (see .env.example) — every other endpoint works without one.
+call the judge (see .env.example); every other endpoint works without one.
 """
 from __future__ import annotations
 

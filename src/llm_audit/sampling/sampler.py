@@ -1,6 +1,6 @@
 """Statistical sampling methodology for audits.
 
-An audit almost never scores 100% of a data collection workflow's output —
+An audit almost never scores 100% of a data collection workflow's output;
 that's expensive and slow. Instead it draws a sample sized so that the
 observed pass rate estimates the true population pass rate within a
 stated margin of error, at a stated confidence level. This module answers
@@ -34,7 +34,7 @@ _Z_SCORES = {
 def _z_for_confidence(confidence_level: float) -> float:
     if confidence_level in _Z_SCORES:
         return _Z_SCORES[confidence_level]
-    # Closest supported level — good enough for an audit-sizing tool;
+    # Closest supported level, good enough for an audit-sizing tool;
     # flag it rather than silently picking something.
     closest = min(_Z_SCORES, key=lambda c: abs(c - confidence_level))
     raise ValueError(

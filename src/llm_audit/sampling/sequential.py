@@ -21,9 +21,9 @@ class SPRTState:
     """H0: true pass rate = p0 (acceptable quality).
     H1: true pass rate = p1 (unacceptable quality), with p1 < p0.
 
-    alpha: producer's risk — probability of rejecting good quality (accepting
+    alpha: producer's risk, probability of rejecting good quality (accepting
         H1) when quality is actually acceptable (H0 true).
-    beta: consumer's risk — probability of accepting bad quality (accepting
+    beta: consumer's risk, probability of accepting bad quality (accepting
         H0) when quality is actually unacceptable (H1 true).
     """
 
@@ -66,7 +66,7 @@ class SPRTState:
 
     @property
     def boundaries(self) -> tuple[float, float]:
-        """(lower, upper) LLR boundaries — for plotting."""
+        """(lower, upper) LLR boundaries, for plotting."""
         return (self._lower, self._upper)
 
 

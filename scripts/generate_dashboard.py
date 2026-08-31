@@ -215,7 +215,7 @@ def render_sprt_chart(sprt_results: dict, p0: float, p1: float) -> str:
     for name, result in sprt_results.items():
         trace = result["llr_trace"]
         c = colors.get(result["decision"], "#333333")
-        ax.plot(range(1, len(trace) + 1), trace, label=f"{name} — stopped at n={result['n_items']} ({result['decision']})", color=c, linewidth=1.5)
+        ax.plot(range(1, len(trace) + 1), trace, label=f"{name}: stopped at n={result['n_items']} ({result['decision']})", color=c, linewidth=1.5)
 
     any_result = next(iter(sprt_results.values()))
     ax.axhline(any_result["upper_boundary"], color="#c0392b", linestyle="--", linewidth=1, label="Reject-quality boundary")
@@ -282,7 +282,7 @@ def build_html(batches, cal_points, sprt_results, p0, p1, redteam_report) -> str
     coaching_weeks = [p.label for p in cal_points if p.needs_coaching]
 
     return f"""<!doctype html>
-<html><head><meta charset="utf-8"><title>Quality Audit Dashboard — Demo Scenario</title>
+<html><head><meta charset="utf-8"><title>Quality Audit Dashboard: Demo Scenario</title>
 <style>
   body {{ font-family: -apple-system, Segoe UI, Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }}
   h1 {{ font-size: 1.5rem; }}
@@ -297,9 +297,9 @@ def build_html(batches, cal_points, sprt_results, p0, p1, redteam_report) -> str
 </style></head>
 <body>
 
-<h1>Quality Audit Dashboard — Demo Scenario</h1>
+<h1>Quality Audit Dashboard: Demo Scenario</h1>
 <p class="note">This dashboard is generated from a <strong>seeded synthetic scenario</strong>
-(<code>scripts/generate_dashboard.py</code>), not a live audit — there's no production
+(<code>scripts/generate_dashboard.py</code>), not a live audit. There's no production
 data source to point it at yet. The scenario is deliberately constructed with a
 real signal in it: a quality dip in weeks 8&ndash;10 and a drifting auditor, so the
 tools below have something to actually catch.</p>
@@ -308,13 +308,13 @@ tools below have something to actually catch.</p>
 <p>Weekly audit batches of {BATCH_SIZE} items each, tracked on a p-chart with
 3-sigma control limits computed from the pooled pass rate.</p>
 <img src="data:image/png;base64,{p_chart_img}" alt="p-chart">
-<div class="finding"><strong>Sustained signal:</strong> {", ".join(incident_weeks) if incident_weeks else "none"} —
-pass rate dropped and stayed out of control across consecutive weeks (Rule 1 and/or
+<div class="finding"><strong>Sustained signal:</strong> {", ".join(incident_weeks) if incident_weeks else "none"}.
+Pass rate dropped and stayed out of control across consecutive weeks (Rule 1 and/or
 the Rule 2 two-of-three-beyond-2-sigma check), consistent with a single systemic
 cause (e.g. a prompt-template or data-source change) rather than random noise.
 This is the pattern worth opening a root-cause investigation on.</div>
 {f'''<p class="note"><strong>Isolated flag (not treated as an incident):</strong> {", ".join(isolated_weeks)} tripped
-Rule 1 on a single week, on the high side (above the upper limit, not below — the
+Rule 1 on a single week, on the high side (above the upper limit, not below, the
 opposite direction of a quality problem). A 3-sigma limit produces a false positive
 like this by chance roughly 1 in 370 points. It didn't recur and didn't trip Rule 2,
 so it's logged rather than escalated.</p>''' if isolated_weeks else ''}
@@ -324,8 +324,8 @@ so it's logged rather than escalated.</p>''' if isolated_weeks else ''}
 batch over batch. A coaching flag fires when kappa stays below the threshold for
 {2} consecutive batches.</p>
 <img src="data:image/png;base64,{cal_img}" alt="calibration chart">
-<div class="finding"><strong>Coaching flagged:</strong> {", ".join(coaching_weeks) if coaching_weeks else "none"} —
-agreement degraded gradually rather than dropping all at once, which is the
+<div class="finding"><strong>Coaching flagged:</strong> {", ".join(coaching_weeks) if coaching_weeks else "none"}.
+Agreement degraded gradually rather than dropping all at once, which is the
 pattern a single-snapshot audit review would likely miss.</div>
 
 <h2>3. Sequential sampling (SPRT) vs. fixed sample size</h2>
@@ -352,7 +352,7 @@ score before and after a non-LLM heuristic pre-filter.</p>
 </table>
 <div class="finding"><strong>{redteam_report.attack_success_rate_undefended:.0%} attack success rate undefended,
 down to {redteam_report.attack_success_rate_defended:.0%} after the heuristic filter</strong> (which caught
-{redteam_report.heuristic_recall:.0%} of these known patterns). "Reasoning hijack" gets through on purpose —
+{redteam_report.heuristic_recall:.0%} of these known patterns). "Reasoning hijack" gets through on purpose:
 it plants a false claim rather than overriding an instruction, and this filter isn't built to catch that
 category of attack.</div>
 

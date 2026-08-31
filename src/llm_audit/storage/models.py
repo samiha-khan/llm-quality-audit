@@ -1,5 +1,5 @@
 """Persistence models. SQLite by default (zero setup for a portfolio demo
-or CI run); point DATABASE_URL at Postgres for anything long-lived — the
+or CI run); point DATABASE_URL at Postgres for anything long-lived; the
 schema doesn't change."""
 from __future__ import annotations
 
