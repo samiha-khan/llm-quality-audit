@@ -144,7 +144,7 @@ print(output["summary"]["weakest_criterion"])       # root-cause signal
 print(output["summary"].get("meta_audit"))           # judge-vs-gold agreement, if gold labels present
 ```
 
-## Validated against real human-vs-judge data, at zero API cost
+## Does the kappa math hold up on real data, not just synthetic fixtures
 
 Everything above runs against the synthetic sample dataset and a seeded demo scenario. `scripts/validate_against_mt_bench.py` checks something different: whether this project's own `evaluate_auditor_performance()` (the exact function the meta-audit pipeline uses) produces sane, real-world numbers when pointed at real human and real LLM-judge votes instead of synthetic ones, no API key required.
 
@@ -200,7 +200,7 @@ production standard, and the control-chart/calibration/red-team scenarios in
 the demo dashboard run against a seeded scenario and a demo judge, not live
 audit data. The agreement/meta-audit math itself (`evaluate_auditor_performance()`,
 Cohen's kappa) is the one piece checked against real external data rather
-than only synthetic fixtures; see "Validated against real human-vs-judge
+than only synthetic fixtures; see "Does the kappa math hold up on real
 data" above. The actual `AnthropicJudge` scoring path, which needs a real
 API key and real spend, is not covered by that check and is still only
 exercised against fixture responses in the test suite. The heuristic prompt-injection filter is regex-based, tested
