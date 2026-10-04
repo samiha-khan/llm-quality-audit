@@ -1,0 +1,94 @@
+{
+  "gpt4_vs_human_all_votes": {
+    "n_items": 1751,
+    "percent_agreement": 0.6071,
+    "cohens_kappa": 0.3159,
+    "kappa_interpretation": "fair",
+    "confusion_matrix": {
+      "model_a": {
+        "model_a": 98,
+        "tie": 41,
+        "model_b": 30
+      },
+      "model_b": {
+        "model_b": 859,
+        "model_a": 131,
+        "tie": 154
+      },
+      "tie (inconsistent)": {
+        "tie": 116,
+        "model_b": 116,
+        "model_a": 49
+      },
+      "tie": {
+        "tie": 106,
+        "model_b": 35,
+        "model_a": 16
+      }
+    },
+    "disagreement_rate": 0.3929
+  },
+  "gpt4_vs_human_excluding_ties": {
+    "n_items": 1118,
+    "percent_agreement": 0.856,
+    "cohens_kappa": 0.4714,
+    "kappa_interpretation": "moderate",
+    "confusion_matrix": {
+      "model_a": {
+        "model_a": 98,
+        "model_b": 30
+      },
+      "model_b": {
+        "model_b": 859,
+        "model_a": 131
+      }
+    },
+    "disagreement_rate": 0.144
+  },
+  "author_vs_expert_all_votes": {
+    "n_items": 292,
+    "percent_agreement": 0.6678,
+    "cohens_kappa": 0.4977,
+    "kappa_interpretation": "moderate",
+    "confusion_matrix": {
+      "model_b": {
+        "model_b": 79,
+        "tie": 27,
+        "model_a": 15
+      },
+      "model_a": {
+        "tie": 21,
+        "model_a": 76,
+        "model_b": 11
+      },
+      "tie": {
+        "tie": 40,
+        "model_a": 13,
+        "model_b": 10
+      }
+    },
+    "disagreement_rate": 0.3322
+  },
+  "author_vs_expert_excluding_ties": {
+    "n_items": 191,
+    "percent_agreement": 0.8534,
+    "cohens_kappa": 0.7069,
+    "kappa_interpretation": "substantial",
+    "confusion_matrix": {
+      "model_b": {
+        "model_b": 81,
+        "model_a": 16
+      },
+      "model_a": {
+        "model_a": 82,
+        "model_b": 12
+      }
+    },
+    "disagreement_rate": 0.1466
+  },
+  "reference_paper": {
+    "citation": "Zheng et al. 2023, arXiv:2306.05685, Table 5 (non-tie votes)",
+    "gpt4_vs_human_reported": 0.85,
+    "human_vs_human_reported": 0.81
+  }
+}

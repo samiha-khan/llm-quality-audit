@@ -144,6 +144,25 @@ print(output["summary"]["weakest_criterion"])       # root-cause signal
 print(output["summary"].get("meta_audit"))           # judge-vs-gold agreement, if gold labels present
 ```
 
+## Validated against real human-vs-judge data, at zero API cost
+
+Everything above runs against the synthetic sample dataset and a seeded demo scenario. `scripts/validate_against_mt_bench.py` checks something different: whether this project's own `evaluate_auditor_performance()` (the exact function the meta-audit pipeline uses) produces sane, real-world numbers when pointed at real human and real LLM-judge votes instead of synthetic ones, no API key required.
+
+It downloads `lmsys/mt_bench_human_judgments` (Hugging Face, CC-BY-4.0, no auth) and compares GPT-4-as-judge's pairwise verdicts against real human votes on the same model comparisons, and separately compares two pools of real humans (paper authors vs. hired experts) against each other as a human-vs-human baseline. Results, recomputed independently and saved to `scripts/mt_bench_validation_results.json`:
+
+| Comparison | n | % agreement | Cohen's kappa | Zheng et al. 2023 reports |
+|---|---|---|---|---|
+| GPT-4 judge vs. human, non-tie votes | 1,118 | 85.6% | 0.471 (moderate) | 85% |
+| Human (author) vs. human (expert), non-tie | 191 | 85.3% | 0.707 (substantial) | 81% |
+
+The percent-agreement numbers land close to what the original MT-Bench paper (arXiv:2306.05685, Table 5) reports for the same two comparisons, which is a real, checkable signal that this project's from-scratch agreement code isn't quietly wrong. Kappa tells a more careful story than percent agreement alone: on the GPT-4-vs-human slice, one option (`model_b`) was picked in about 82% of comparisons, so a lot of the raw agreement is from both sides defaulting to the popular answer, and kappa's chance-correction drops accordingly. This is exactly the gap the project's rubric already warns about in `kappa_interpretation()` (0.47 lands in "moderate," not "almost perfect," despite 86% raw agreement) and is why meta-audits in this project report both numbers instead of only the flattering one.
+
+Run it yourself (needs `pip install pandas pyarrow`, not a core dependency of the package):
+
+```bash
+python scripts/validate_against_mt_bench.py
+```
+
 ## Design decisions
 
 - **Dependency-injected judge client.** `AnthropicJudge(client=...)` accepts
@@ -179,7 +198,12 @@ quality-auditing system, not a production system. The sample dataset is
 synthetic, the rubrics are a starting point rather than a validated
 production standard, and the control-chart/calibration/red-team scenarios in
 the demo dashboard run against a seeded scenario and a demo judge, not live
-audit data. The heuristic prompt-injection filter is regex-based, tested
+audit data. The agreement/meta-audit math itself (`evaluate_auditor_performance()`,
+Cohen's kappa) is the one piece checked against real external data rather
+than only synthetic fixtures; see "Validated against real human-vs-judge
+data" above. The actual `AnthropicJudge` scoring path, which needs a real
+API key and real spend, is not covered by that check and is still only
+exercised against fixture responses in the test suite. The heuristic prompt-injection filter is regex-based, tested
 against only the known patterns in its own suite, and doesn't claim full
 coverage. A real deployment would still need a stronger, continuously updated
 injection classifier, a live feed of batches into the control chart and
@@ -202,6 +226,8 @@ data/          synthetic sample dataset for the CLI demo
 tests/         73 tests; judge tests use a fake client, no network/API key needed
 scripts/       run_audit_demo.py: real end-to-end run against the Anthropic API
                generate_dashboard.py: builds reports/demo_dashboard.html
+               validate_against_mt_bench.py: agreement code vs. real MT-Bench
+               human/GPT-4-judge votes, zero API cost (pip install .[validation])
 reports/       demo_dashboard.html (generated, self-contained)
 docker/        Dockerfile + docker-compose.yml
 .github/workflows/ci.yml
